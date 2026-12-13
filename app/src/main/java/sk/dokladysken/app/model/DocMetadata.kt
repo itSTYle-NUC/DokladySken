@@ -4,11 +4,10 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 enum class TargetBucket(val label: String, val code: String) {
-    FIRMA_A("Firma A", "FIRMA_A"),
-    FIRMA_B("Firma B", "FIRMA_B"),
-    FIRMA_B_PHM("Firma B – PHM", "FIRMA_B_PHM")
+    FIRMA_A("Lunila", "LUNILA"),
+    FIRMA_B("itSTYle", "ITSTYLE"),
+    FIRMA_B_PHM("itSTYle PHM", "ITSTYLE_PHM")
 }
-
 enum class DocType(val label: String, val code: String) {
     BLOCEK("Bloček", "BLOCEK"),
     FAKTURA("Faktúra", "FAKTURA")
