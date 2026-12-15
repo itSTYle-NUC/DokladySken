@@ -12,8 +12,8 @@ android {
         applicationId = "sk.dokladysken.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
     }
 
     buildTypes {
@@ -47,10 +47,10 @@ dependencies {
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
 
-    // ML Kit Document Scanner (orez, kontrast, viacstranové PDF)
+    // ML Kit Document Scanner (orez, kontrast, viacstranove PDF)
     implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0-beta1")
 
-    // Spoľahlivé odosielanie na pozadí (offline fronta + automatický retry)
+    // Spolahlive odosielanie na pozadi (offline fronta s obmedzenym poctom pokusov)
     implementation("androidx.work:work-runtime-ktx:2.9.1")
 
     // HTTPS klient pre Google Apps Script webhook

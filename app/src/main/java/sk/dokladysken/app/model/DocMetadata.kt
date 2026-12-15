@@ -8,6 +8,7 @@ enum class TargetBucket(val label: String, val code: String) {
     FIRMA_B("itSTYle", "ITSTYLE"),
     FIRMA_B_PHM("itSTYle PHM", "ITSTYLE_PHM")
 }
+
 enum class DocType(val label: String, val code: String) {
     BLOCEK("Bloček", "BLOCEK"),
     FAKTURA("Faktúra", "FAKTURA")

@@ -4,6 +4,9 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.Process
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,6 +24,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -45,6 +49,7 @@ import sk.dokladysken.app.upload.DriveUploadWorker
 import sk.dokladysken.app.upload.DriveWebhookClient
 import sk.dokladysken.app.upload.UploadOutcome
 import java.io.File
+import kotlin.system.exitProcess
 
 private data class JustScannedDoc(
     val file: File,
@@ -107,7 +112,7 @@ private fun DokladySkenScreen(
     var showSettingsDialog by remember { mutableStateOf(false) }
     var justScannedDoc by remember { mutableStateOf<JustScannedDoc?>(null) }
 
-    // Sledovanie stavu odosielania na pozadí cez WorkManager
+    // Sledovanie stavu odosielania na pozadi cez WorkManager
     val workInfos by remember(context) {
         WorkManager.getInstance(context)
             .getWorkInfosForUniqueWorkFlow(DriveUploadWorker.UNIQUE_WORK_NAME)
@@ -123,12 +128,12 @@ private fun DokladySkenScreen(
         activeWork.outputData.getString(DriveUploadWorker.KEY_ERROR)
     } else null
 
-    // Automatické obnovenie zoznamu po každej zmene stavu WorkManagera
+    // Automaticke obnovenie zoznamu po kazdej zmene stavu WorkManagera
     LaunchedEffect(workInfos) {
         pendingDocs = PendingQueue.listPending(context)
     }
 
-    // Ak príde PDF cez Share (e-mail), automaticky predvolíme Faktúra + Prevod
+    // Ak pride PDF cez Share (e-mail), automaticky predvolime Faktura + Prevod
     LaunchedEffect(sharedPdfUri) {
         if (sharedPdfUri != null) {
             docType = DocType.FAKTURA
@@ -180,7 +185,22 @@ private fun DokladySkenScreen(
             }
     }
 
-    // Dialóg po každom naskenovanom doklade: Pridať ďalší / Uložiť a odoslať / Zahodiť
+    fun shutdownAppCompletely() {
+        // 1. Zastavi vsetky ulohy na pozadi (WorkManager)
+        DriveUploadWorker.cancelAll(context)
+        // 2. Vycisti docasnu cache skenera (neodoslane PDF v pending_uploads ostanu zachovane)
+        runCatching {
+            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        }
+        // 3. Odstrani ulohu zo zoznamu poslednych aplikacii a ukonci proces Androidu
+        activity.finishAndRemoveTask()
+        Handler(Looper.getMainLooper()).postDelayed({
+            Process.killProcess(Process.myPid())
+            exitProcess(0)
+        }, 150L)
+    }
+
+    // Dialog po kazdom naskenovanom doklade: Pridat dalsi / Ulozit a odoslat / Zahodit
     justScannedDoc?.let { scanned ->
         AlertDialog(
             onDismissRequest = { justScannedDoc = null },
@@ -242,7 +262,7 @@ private fun DokladySkenScreen(
         )
     }
 
-    // Dialóg Nastavenia (URL Apps Scriptu + Tajný token + Test spojenia)
+    // Dialog Nastavenia (URL Apps Scriptu + Tajny token + Test spojenia)
     if (showSettingsDialog) {
         SettingsDialog(
             initial = settings,
@@ -274,6 +294,20 @@ private fun DokladySkenScreen(
                 actions = {
                     IconButton(onClick = { showSettingsDialog = true }) {
                         Icon(Icons.Default.Settings, contentDescription = "Nastavenia Google Disku")
+                    }
+                    TextButton(
+                        onClick = { shutdownAppCompletely() },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_power_off),
+                            contentDescription = "Vypnúť aplikáciu",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Vypnúť", fontWeight = FontWeight.SemiBold)
                     }
                 }
             )
@@ -354,7 +388,7 @@ private fun DokladySkenScreen(
                 }
             }
 
-            // 1. Cieľová firma / sekcia
+            // 1. Cielova firma / sekcia
             Text("1. Firma / sekcia", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -399,7 +433,7 @@ private fun DokladySkenScreen(
                 }
             }
 
-            // 3. Spôsob úhrady
+            // 3. Sposob uhrady
             Text("3. Spôsob úhrady", style = MaterialTheme.typography.titleSmall)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -415,7 +449,7 @@ private fun DokladySkenScreen(
                 }
             }
 
-            // Hlavné skenovacie tlačidlo
+            // Hlavne skenovacie tlacidlo
             Button(
                 onClick = { launchScanner() },
                 modifier = Modifier
@@ -430,7 +464,7 @@ private fun DokladySkenScreen(
 
             HorizontalDivider()
 
-            // Hlavička fronty + tlačidlo ručného odoslania
+            // Hlavicka fronty + tlacidlo rucneho odoslania
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -464,7 +498,7 @@ private fun DokladySkenScreen(
                 )
             } else if (isWaitingNetwork && pendingDocs.isNotEmpty()) {
                 Text(
-                    "Offline fronta aktívna – odošle sa automaticky po pripojení na internet.",
+                    "Čaká na pripojenie – odošle sa automaticky po obnovení siete.",
                     style = MaterialTheme.typography.labelSmall
                 )
             } else if (!lastError.isNullOrBlank() && pendingDocs.isNotEmpty()) {

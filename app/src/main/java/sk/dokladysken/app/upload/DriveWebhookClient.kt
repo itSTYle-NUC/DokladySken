@@ -4,6 +4,7 @@ import android.util.Base64
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import sk.dokladysken.app.model.DocMetadata
@@ -19,12 +20,13 @@ sealed class UploadOutcome {
 
 object DriveWebhookClient {
 
+    private const val MAX_FILE_BYTES = 25L * 1024L * 1024L
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     private val httpClient: OkHttpClient = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(25, TimeUnit.SECONDS)
+        .writeTimeout(45, TimeUnit.SECONDS)
+        .readTimeout(45, TimeUnit.SECONDS)
         .followRedirects(true)
         .followSslRedirects(true)
         .build()
@@ -34,15 +36,31 @@ object DriveWebhookClient {
             put("action", "ping")
             put("token", settings.secretToken)
         }
-        return postJson(settings.webhookUrl, payload)
+        val body = payload.toString().toRequestBody(jsonMediaType)
+        return postRequestBody(settings.webhookUrl, body)
     }
 
     fun uploadPdf(settings: UploadSettings, file: File): UploadOutcome {
-        val bytes = file.readBytes()
-        val base64Data = Base64.encodeToString(bytes, Base64.NO_WRAP)
-        val bucketCode = DocMetadata.extractBucketCode(file.name)
+        if (!file.exists()) {
+            return UploadOutcome.RetryableError("Súbor sa nenašiel.")
+        }
+        if (file.length() > MAX_FILE_BYTES) {
+            return UploadOutcome.AuthError("Súbor ${file.name} presahuje limit 25 MB.")
+        }
 
-        val payload = JSONObject().apply {
+        // RequestBody sa zostavi v samostatnom bloku, aby velke polia (ByteArray, Base64, JSON)
+        // hned vysli z rozsahu a uvolnili sa z pamate okamzite po odoslani.
+        val body = buildUploadBody(settings, file)
+        return postRequestBody(settings.webhookUrl, body)
+    }
+
+    private fun buildUploadBody(settings: UploadSettings, file: File): RequestBody {
+        val bucketCode = DocMetadata.extractBucketCode(file.name)
+        var bytes: ByteArray? = file.readBytes()
+        var base64Data: String? = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        bytes = null
+
+        var payload: JSONObject? = JSONObject().apply {
             put("action", "upload")
             put("token", settings.secretToken)
             put("bucket", bucketCode)
@@ -50,14 +68,18 @@ object DriveWebhookClient {
             put("mimeType", "application/pdf")
             put("dataBase64", base64Data)
         }
-        return postJson(settings.webhookUrl, payload)
+        base64Data = null
+
+        val serialized = payload.toString()
+        payload = null
+        return serialized.toRequestBody(jsonMediaType)
     }
 
-    private fun postJson(url: String, payload: JSONObject): UploadOutcome {
+    private fun postRequestBody(url: String, body: RequestBody): UploadOutcome {
         return try {
             val request = Request.Builder()
                 .url(url)
-                .post(payload.toString().toRequestBody(jsonMediaType))
+                .post(body)
                 .build()
 
             httpClient.newCall(request).execute().use { response ->
@@ -76,8 +98,8 @@ object DriveWebhookClient {
                 } else {
                     val code = json.optString("error", "UNKNOWN")
                     val msg = json.optString("message", code)
-                    if (code == "UNAUTHORIZED") {
-                        UploadOutcome.AuthError("Neplatný tajný token.")
+                    if (code == "UNAUTHORIZED" || code == "INVALID_BUCKET") {
+                        UploadOutcome.AuthError(msg)
                     } else {
                         UploadOutcome.RetryableError(msg)
                     }

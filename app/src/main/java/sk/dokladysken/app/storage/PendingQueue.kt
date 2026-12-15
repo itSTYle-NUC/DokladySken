@@ -19,8 +19,8 @@ object PendingQueue {
     }
 
     /**
-     * Skopíruje PDF zo skenera alebo Share intentu do súkromnej pamäte aplikácie.
-     * MediaStore tento priečinok nikdy neindexuje -> žiadne stopy v Galérii.
+     * Skopiruje PDF zo skenera alebo Share intentu do sukromnej pamate aplikacie.
+     * MediaStore tento priecinok nikdy neindexuje -> ziadne stopy v Galerii.
      */
     fun enqueuePdf(
         context: Context,

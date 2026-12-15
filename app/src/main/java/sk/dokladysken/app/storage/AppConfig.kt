@@ -11,8 +11,8 @@ data class UploadSettings(
 }
 
 /**
- * Ukladá URL a tajný token výhradne do súkromného úložiska aplikácie v telefóne.
- * Prihlasovacie údaje sa nikdy neukladajú do zdrojového kódu na GitHube.
+ * Uklada URL a tajny token vyhradne do sukromneho uloziska aplikacie v telefone.
+ * Prihlasovacie udaje sa nikdy neukladaju do zdrojoveho kodu na GitHube.
  */
 object AppConfig {
     private const val PREFS_NAME = "doklady_sken_config"
